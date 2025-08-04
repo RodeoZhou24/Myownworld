@@ -15,18 +15,22 @@ public class World {
     private Random rand;
     private long seed;
     
-    private class Room {
+    private int zoneCount = 0;
+    private int hallCount = 0;
+    private boolean debug = false;
+    
+    private class Zone {
         int x, y;
         int width, height;
         
-        Room(int x,int y,int width,int height) {
+        Zone(int x,int y,int width,int height) {
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
         }
         
-        boolean overlap(Room other) {
+        boolean overlap(Zone other) {
             boolean xOverlap = !(this.x + this.width+1 < other.x || other.x + other.width+1 < this.x);
             boolean yOverlap = !(this.y + this.height+1 < other.y || other.y + other.height +1 < this.y);
             return xOverlap && yOverlap;
@@ -34,6 +38,10 @@ public class World {
         
         int[] center() {
             return new int[]{x + width / 2, y + height / 2};
+        }
+        
+        public String toString() {
+            return "Zone(" + x + "," + y + "," + width + "," + height + ")";
         }
     }
 
@@ -55,88 +63,115 @@ public class World {
     }
     
     public void generateWorld() {
-        List<Room> rooms = genRooms();
-        connectRooms(rooms);
-        fixWalls();
+        List<Zone> zones = genZones();
+        connectZones(zones);
+        addWalls();
+        
+        if (debug) {
+            System.out.println("Generated: " + zoneCount + " zones, " + hallCount + " halls");
+        }
+        
+        fixBorderTiles();
+    }
+    
+    private void fixBorderTiles() {
+        for (int x = 0; x < width; x++) {
+            if (tiles[x][0] == Tileset.FLOOR) {
+                tiles[x][0] = Tileset.WALL;
+            }
+            if (tiles[x][height-1] == Tileset.FLOOR) {
+                tiles[x][height-1] = Tileset.WALL;
+            }
+        }
+        
+        for (int y = 0; y < height; y++) {
+            if (tiles[0][y] == Tileset.FLOOR) {
+                tiles[0][y] = Tileset.WALL;
+            }
+            if (tiles[width-1][y] == Tileset.FLOOR) {
+                tiles[width-1][y] = Tileset.WALL;
+            }
+        }
     }
 
-    private List<Room> genRooms() {
-        List<Room> rooms = new ArrayList<>();
+    private List<Zone> genZones() {
+        List<Zone> zones = new ArrayList<>();
         
-        int minR = Math.max(4, width*height / 350);
-        int maxR = Math.max(8, width*height / 200);
-        int numR = RandomUtils.uniform(rand, minR , maxR + 1);
+        int minZ = Math.max(4, width*height / 350);
+        int maxZ = Math.max(8, width*height / 200);
+        int numZ = RandomUtils.uniform(rand, minZ , maxZ + 1);
         int tries = 0;
-        while (rooms.size() < numR && tries < 1000) {
-            int rw =5+rand.nextInt(6);
-            int rh = 5+rand.nextInt(6);
+        while (zones.size() < numZ && tries < 1000) {
+            int zw =5+rand.nextInt(6);
+            int zh = 5+rand.nextInt(6);
             
-            int x = 2+rand.nextInt(width - rw - 4);
-            int y= 2+rand.nextInt(height - rh - 4);
+            int x = 2+rand.nextInt(width - zw - 4);
+            int y= 2+rand.nextInt(height - zh - 4);
             
-            Room newRoom = new Room(x, y, rw, rh);
+            Zone newZone = new Zone(x, y, zw, zh);
             
             boolean overlap = false;
-            for (Room r: rooms) {
-                if (newRoom.overlap(r)) {
+            for (Zone z: zones) {
+                if (newZone.overlap(z)) {
                     overlap = true;
                     break;
                 }
             }
             
             if (!overlap) {
-                rooms.add(newRoom);
-                drawRoom(newRoom);
+                zones.add(newZone);
+                drawZone(newZone);
+                zoneCount++;
             }
             tries++;
         }
-        return rooms;
+        return zones;
     }
     
-    private void drawRoom(Room r) {
-        for (int x = 0; x < r.width; x++) {
-            for (int y = 0; y < r.height;y++) {
-                tiles[r.x + x][r.y + y] = Tileset.FLOOR;
+    private void drawZone(Zone z) {
+        for (int x = 0; x < z.width; x++) {
+            for (int y = 0; y < z.height;y++) {
+                tiles[z.x + x][z.y + y] = Tileset.FLOOR;
             }
         }
         
-        for (int x= 0; x < r.width; x++) {
-            tiles[r.x + x][r.y - 1]=Tileset.WALL;
-            tiles[r.x + x][r.y + r.height]= Tileset.WALL;
+        for (int x= 0; x < z.width; x++) {
+            tiles[z.x + x][z.y - 1]=Tileset.WALL;
+            tiles[z.x + x][z.y + z.height]= Tileset.WALL;
         }
         
-        for (int y= -1;y <= r.height;y++) {
-            if (inBounds(r.x - 1, r.y +y)) {
-                tiles[r.x - 1][r.y+ y] = Tileset.WALL;
+        for (int y= -1;y <= z.height;y++) {
+            if (inBounds(z.x - 1, z.y +y)) {
+                tiles[z.x - 1][z.y+ y] = Tileset.WALL;
             }
-            if (inBounds(r.x + r.width, r.y + y)) {
-                tiles[r.x + r.width][r.y + y] = Tileset.WALL;
+            if (inBounds(z.x + z.width, z.y + y)) {
+                tiles[z.x + z.width][z.y + y] = Tileset.WALL;
             }
         }
     }
     
-    private void connectRooms(List<Room> rooms) {
-        if (rooms.size() <= 1) {
+    private void connectZones(List<Zone> zones) {
+        if (zones.size() <= 1) {
             return;
         }
         
-        for (int i = 0; i < rooms.size() - 1; i++) {
-            Room r1 = rooms.get(i);
-            Room r2 = rooms.get(i + 1);
-            makeHall(r1,r2);
+        for (int i = 0; i < zones.size() - 1; i++) {
+            Zone z1 = zones.get(i);
+            Zone z2 = zones.get(i + 1);
+            makeHall(z1,z2);
         }
         
-        int extra = rand.nextInt(rooms.size() / 2 + 1);
+        int extra = rand.nextInt(zones.size() / 2 + 1);
         for (int i= 0;i <extra; i++) {
-            int a= rand.nextInt(rooms.size());
-            int b = (a + 1 + rand.nextInt(rooms.size() - 1)) % rooms.size();
-            makeHall(rooms.get(a), rooms.get(b));
+            int a= rand.nextInt(zones.size());
+            int b = (a + 1 + rand.nextInt(zones.size() - 1)) % zones.size();
+            makeHall(zones.get(a), zones.get(b));
         }
     }
     
-    private void makeHall(Room r1, Room r2) {
-        int[] c1 = r1.center();
-        int[] c2 = r2.center();
+    private void makeHall(Zone z1, Zone z2) {
+        int[] c1 = z1.center();
+        int[] c2 = z2.center();
         
         boolean horizFirst = rand.nextBoolean();
         
@@ -150,6 +185,8 @@ public class World {
             drawVertHall(x, y, c2[1]);
             drawHorizHall(x, c2[1], c2[0]);
         }
+        
+        hallCount++;
     }
     
     private void drawHorizHall(int x1, int y, int x2) {
@@ -187,7 +224,7 @@ public class World {
         }
     }
     
-    private void fixWalls() {
+    private void addWalls() {
         for (int x=0; x < width; x++) {
             for (int y=0; y < height; y++) {
                 if (tiles[x][y] == Tileset.FLOOR) {
@@ -208,15 +245,28 @@ public class World {
         }
     }
 
-
     private boolean inBounds(int x, int y) {
         return x >= 0 && x < width && y >= 0 && y < height;
     }
+    
     public TETile[][] getTiles() {
         return tiles;
     }
     
     public long getSeed() {
         return seed;
+    }
+    
+    public void enableDebug() {
+        this.debug = true;
+        System.out.println("Debug mode enabled");
+    }
+    
+    public int getZoneCount() {
+        return zoneCount;
+    }
+    
+    public int getHallCount() {
+        return hallCount;
     }
 }
