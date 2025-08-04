@@ -17,7 +17,7 @@ public class Main {
         disp.initialize(w, h);
         
         long s;
-        s = 6578897764558030256L;
+        s = 4828917269290392677L;
         
         int flg;
         flg = 0;
@@ -66,7 +66,7 @@ public class Main {
         genCount = map.getZoneCount() + map.getHallCount();
         System.out.println("Map created.");
         
-        System.out.println("Gen complexity:" + genCount);
+        System.out.println("Gen:" + genCount);
         System.out.println("Zones:" + map.getZoneCount());
         System.out.println("Halls:" + map.getHallCount());
         
