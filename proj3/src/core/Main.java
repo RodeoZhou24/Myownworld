@@ -25,17 +25,9 @@ public class Main {
         String inp;
         inp = "";
         
-        boolean showStats = false;
-        
         if (args.length > 0) {
             inp = args[0];
             flg = 1;
-            
-            if (args.length > 1) {
-                if (args[1].equals("--stats") || args[1].equals("-s")) {
-                    showStats = true;
-                }
-            }
         } else {
             flg = 0;
         }
@@ -43,22 +35,22 @@ public class Main {
         if (flg==1) {
             int valid;
             valid = 0;
-
+            
             try{
                 s = Long.parseLong(inp);
                 valid =1;
             }catch (NumberFormatException e1){
                 valid= 0;
-                System.out.println("Bad number for seed: " + s);
+                System.out.println("Bad seed:" + s);
             }catch (Exception e2) {valid = 0;
-                System.out.println("Problem with seed: " + s);
+                System.out.println("Problem with seed:" + s);
             }
             
             if(valid== 1) {
-                System.out.println("Using seed: " + s);
+                System.out.println("Using seed:" + s);
             }
         } else {
-            System.out.println("No arg found: " + s);
+            System.out.println("No arg found:" + s);
         }
         
         World map;
@@ -66,23 +58,17 @@ public class Main {
         
         map = new World(w, h, s);
         
-        if (showStats) {
-            map.enableDebug();
-        }
+        map.enableDebug();
         
         System.out.println("Creating map");
-        
-        long startTime = System.currentTimeMillis();
+        int genCount = 0;
         map.generateWorld();
-        
-        long endTime = System.currentTimeMillis();
+        genCount = map.getZoneCount() + map.getHallCount();
         System.out.println("Map created.");
         
-        if (showStats) {
-            System.out.println("Generation time: " + (endTime - startTime) + "ms");
-            System.out.println("Zones created: " +map.getZoneCount());
-            System.out.println("Halls created: " + map.getHallCount());
-        }
+        System.out.println("Gen complexity:" + genCount);
+        System.out.println("Zones:" + map.getZoneCount());
+        System.out.println("Halls:" + map.getHallCount());
         
         TETile[][] area;
         area = map.getTiles();
@@ -90,11 +76,7 @@ public class Main {
         if(area != null){
             disp.renderFrame(area);
         }else{
-            System.out.println("Error: map is null");
-        }
-        try {
-            Thread.sleep(50);
-        } catch (InterruptedException e) {
+            System.out.println("Map null");
         }
     }
 }
