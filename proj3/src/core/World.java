@@ -4,9 +4,7 @@ import tileengine.TETile;
 import tileengine.Tileset;
 import utils.RandomUtils;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
 
 public class World {
     private int width;
@@ -14,39 +12,59 @@ public class World {
     private TETile[][] tiles;
     private Random rand;
     private long seed;
-    
+
     private int zoneCount = 0;
     private int hallCount = 0;
     private boolean debug = false;
     
     private class Zone {
-        int x, y;
-        int width, height;
-        
+        int x,y;
+        int width,height;
+
         Zone(int x,int y,int width,int height) {
             this.x = x;
             this.y = y;
             this.width = width;
             this.height = height;
         }
-        
         boolean overlap(Zone other) {
-            boolean xOverlap = !(this.x + this.width+1 < other.x || other.x + other.width+1 < this.x);
-            boolean yOverlap = !(this.y + this.height+1 < other.y || other.y + other.height +1 < this.y);
-            return xOverlap && yOverlap;
+            return x < other.x + other.width + 3 &&
+                    x + width + 3>other.x &&
+                    y < other.y + other.height + 3 &&
+                    y + height + 3>other.y;
         }
-        
         int[] center() {
             return new int[]{x + width / 2, y + height / 2};
         }
-        
+
+        int centerX() {
+            return x + width / 2;
+        }
+
+        int centerY() {
+            return y + height / 2;
+        }
+
+        int distTo(Zone other) {
+            return Math.abs(centerX() - other.centerX()) + Math.abs(centerY() - other.centerY());
+        }
+
         public String toString() {
-            return "Zone(" + x + "," + y + "," + width + "," + height + ")";
+            return "Zone(" + x +","+ y + "," + width + "," + height + ")";
+        }
+    }
+
+    private static class Edge {
+        int a, b, dist;
+        Edge(int a,int b,int dist) {
+            this.a = a;
+            this.b =b;
+            this.dist = dist;
         }
     }
 
     public World(int width, int height, long seed) {
-        this.width = width;
+        this.width =width;
         this.height = height;
         this.seed= seed;
         this.rand = new Random(seed);
@@ -96,7 +114,6 @@ public class World {
 
     private List<Zone> genZones() {
         List<Zone> zones = new ArrayList<>();
-        
         int minZ = Math.max(4, width*height / 350);
         int maxZ = Math.max(8, width*height / 200);
         int numZ = RandomUtils.uniform(rand, minZ , maxZ + 1);
@@ -105,13 +122,13 @@ public class World {
             int zw =5+rand.nextInt(6);
             int zh = 5+rand.nextInt(6);
             
-            int x = 2+rand.nextInt(width - zw - 4);
-            int y= 2+rand.nextInt(height - zh - 4);
+            int x = 2+rand.nextInt(width-zw-4);
+            int y= 2+rand.nextInt(height-zh-4);
             
-            Zone newZone = new Zone(x, y, zw, zh);
+            Zone newZone = new Zone(x,y,zw,zh);
             
             boolean overlap = false;
-            for (Zone z: zones) {
+            for (Zone z:zones) {
                 if (newZone.overlap(z)) {
                     overlap = true;
                     break;
@@ -130,22 +147,30 @@ public class World {
     
     private void drawZone(Zone z) {
         for (int x = 0; x < z.width; x++) {
-            for (int y = 0; y < z.height;y++) {
+            for (int y = 0; y < z.height; y++) {
                 tiles[z.x + x][z.y + y] = Tileset.FLOOR;
             }
         }
-        
-        for (int x= 0; x < z.width; x++) {
-            tiles[z.x + x][z.y - 1]=Tileset.WALL;
-            tiles[z.x + x][z.y + z.height]= Tileset.WALL;
-        }
-        
-        for (int y= -1;y <= z.height;y++) {
-            if (inBounds(z.x - 1, z.y +y)) {
-                tiles[z.x - 1][z.y+ y] = Tileset.WALL;
-            }
-            if (inBounds(z.x + z.width, z.y + y)) {
-                tiles[z.x + z.width][z.y + y] = Tileset.WALL;
+
+        for (int x = z.x - 1; x <= z.x + z.width; x++) {
+            for (int y = z.y - 1; y <= z.y + z.height; y++) {
+                if (inBounds(x, y) && tiles[x][y] == Tileset.NOTHING) {
+                    boolean adjacentToFloor = false;
+                    for (int dx=-1; dx<= 1; dx++) {
+                        for (int dy = -1; dy <= 1; dy++) {
+                            int nx = x + dx;
+                            int ny =y + dy;
+                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FLOOR) {
+                                adjacentToFloor = true;
+                                break;
+                            }
+                        }
+                        if (adjacentToFloor) break;
+                    }
+                    if (adjacentToFloor) {
+                        tiles[x][y] = Tileset.WALL;
+                    }
+                }
             }
         }
     }
@@ -154,16 +179,40 @@ public class World {
         if (zones.size() <= 1) {
             return;
         }
-        
-        for (int i = 0; i < zones.size() - 1; i++) {
-            Zone z1 = zones.get(i);
-            Zone z2 = zones.get(i + 1);
-            makeHall(z1,z2);
+
+        List<Edge> edges = new ArrayList<>();
+        for (int i = 0; i < zones.size(); i++) {
+            for (int j =i + 1; j <zones.size(); j++) {
+                int dist = zones.get(i).distTo(zones.get(j));
+                edges.add(new Edge(i, j, dist));
+            }
         }
-        
-        int extra = rand.nextInt(zones.size() / 2 + 1);
-        for (int i= 0;i <extra; i++) {
-            int a= rand.nextInt(zones.size());
+        boolean[] visited = new boolean[zones.size()];
+        PriorityQueue<Edge> pq = new PriorityQueue<>(Comparator.comparingInt(e -> e.dist));
+
+        visited[0] =true;
+        for (Edge e : edges) {
+            if (e.a == 0 || e.b == 0) {
+                pq.offer(e);
+            }
+        }
+
+        while (!pq.isEmpty()) {
+            Edge e = pq.poll();
+            if (visited[e.a] && visited[e.b]) continue;
+            int newZone = visited[e.a] ? e.b : e.a;
+            visited[newZone] = true;
+            makeHall(zones.get(e.a), zones.get(e.b));
+
+            for (Edge next : edges) {
+                if ((next.a == newZone && !visited[next.b]) || (next.b == newZone && !visited[next.a])) {
+                    pq.offer(next);
+                }
+            }
+        }
+        int extraConnections = rand.nextInt(Math.max(1, zones.size() / 4));
+        for (int i = 0; i < extraConnections; i++) {
+            int a = rand.nextInt(zones.size());
             int b = (a + 1 + rand.nextInt(zones.size() - 1)) % zones.size();
             makeHall(zones.get(a), zones.get(b));
         }
@@ -173,19 +222,17 @@ public class World {
         int[] c1 = z1.center();
         int[] c2 = z2.center();
         
-        boolean horizFirst = rand.nextBoolean();
-        
+        boolean horizFirst = rand.nextBoolean();        
         int x = c1[0];
         int y =c1[1];
         
         if (horizFirst) {
             drawHorizHall(x, y, c2[0]);
-            drawVertHall(c2[0], y, c2[1]);
+            drawVertHall(c2[0],y, c2[1]);
         } else{
             drawVertHall(x, y, c2[1]);
             drawHorizHall(x, c2[1], c2[0]);
-        }
-        
+        }   
         hallCount++;
     }
     
@@ -195,7 +242,6 @@ public class World {
         for (int x = left; x <= right; x++) {
             if (inBounds(x, y)) {
                 tiles[x][y] = Tileset.FLOOR;
-                
                 if (inBounds(x, y - 1) && tiles[x][y - 1] == Tileset.NOTHING) {
                     tiles[x][y - 1] = Tileset.WALL;
                 }
@@ -204,16 +250,18 @@ public class World {
                 }
             }
         }
+        surroundPoint(left, y);
+        surroundPoint(right, y);
     }
     
     private void drawVertHall(int x, int y1, int y2) {
         int bot = Math.min(y1,y2);
         int top = Math.max(y1,y2);
-        
+
         for (int y=bot;y <= top; y++) {
             if (inBounds(x, y)) {
                 tiles[x][y] = Tileset.FLOOR;
-                
+
                 if (inBounds(x-1, y) && tiles[x-1][y] == Tileset.NOTHING) {
                     tiles[x - 1][y] = Tileset.WALL;
                 }
@@ -222,23 +270,41 @@ public class World {
                 }
             }
         }
+        surroundPoint(x, bot);
+        surroundPoint(x, top);
+    }
+
+    private void surroundPoint(int x, int y) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                int nx = x + dx;
+                int ny = y + dy;
+                if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.NOTHING) {
+                    tiles[nx][ny] = Tileset.WALL;
+                }
+            }
+        }
     }
     
     private void addWalls() {
-        for (int x=0; x < width; x++) {
-            for (int y=0; y < height; y++) {
-                if (tiles[x][y] == Tileset.FLOOR) {
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                if (tiles[x][y] == Tileset.NOTHING) {
+                    boolean adjacentToFloor = false;
                     for (int dx = -1; dx <= 1; dx++) {
-                    for (int dy = -1; dy <= 1; dy++) {
-                            if (dx == 0 && dy == 0) {
-                                continue;
-                            }                         
+                        for (int dy = -1; dy <= 1; dy++) {
+                            if (dx == 0 && dy == 0) continue;
                             int nx = x + dx;
                             int ny = y + dy;
-                        if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.NOTHING) {
-                                tiles[nx][ny] = Tileset.WALL;
+                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FLOOR) {
+                                adjacentToFloor = true;
+                                break;
                             }
                         }
+                        if (adjacentToFloor) break;
+                    }
+                    if (adjacentToFloor) {
+                        tiles[x][y] = Tileset.WALL;
                     }
                 }
             }

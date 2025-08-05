@@ -6,18 +6,16 @@ import tileengine.TETile;
 public class Main {
     public static void main(String[] args) {
         int w;
-        w = 80;
-        
+        w = 80;       
         int h;
         h = 40;
         
         TERenderer disp;
-        disp = new TERenderer();
-        
+        disp = new TERenderer();      
         disp.initialize(w, h);
         
         long s;
-        s = 4828917269290392677L;
+        s = 7185287298226587600L;
         
         int flg;
         flg = 0;
@@ -72,7 +70,7 @@ public class Main {
         
         TETile[][] area;
         area = map.getTiles();
-        
+
         if(area != null){
             disp.renderFrame(area);
         }else{
