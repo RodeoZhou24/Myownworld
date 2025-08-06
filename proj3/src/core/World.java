@@ -28,10 +28,10 @@ public class World {
             this.height = height;
         }
         boolean overlap(Zone other) {
-            return x < other.x + other.width + 3 &&
-                    x + width + 3>other.x &&
-                    y < other.y + other.height + 3 &&
-                    y + height + 3>other.y;
+            return x < other.x + other.width + 2 &&
+                    x + width + 2>other.x &&
+                    y < other.y + other.height + 2 &&
+                    y + height + 2>other.y;
         }
         int[] center() {
             return new int[]{x + width / 2, y + height / 2};
@@ -114,13 +114,13 @@ public class World {
 
     private List<Zone> genZones() {
         List<Zone> zones = new ArrayList<>();
-        int minZ = Math.max(4, width*height / 350);
-        int maxZ = Math.max(8, width*height / 200);
+        int minZ = Math.max(8, width*height / 180);
+        int maxZ = Math.max(15, width*height / 100);
         int numZ = RandomUtils.uniform(rand, minZ , maxZ + 1);
         int tries = 0;
-        while (zones.size() < numZ && tries < 1000) {
-            int zw =5+rand.nextInt(6);
-            int zh = 5+rand.nextInt(6);
+        while (zones.size() < numZ && tries < 2000) {
+            int zw = 3 + rand.nextInt(6);
+            int zh = 3 + rand.nextInt(6);
             
             int x = 2+rand.nextInt(width-zw-4);
             int y= 2+rand.nextInt(height-zh-4);
@@ -134,7 +134,7 @@ public class World {
                     break;
                 }
             }
-            
+        
             if (!overlap) {
                 zones.add(newZone);
                 drawZone(newZone);

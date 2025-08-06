@@ -15,7 +15,7 @@ public class Main {
         disp.initialize(w, h);
         
         long s;
-        s = 7185287298226587600L;
+        s =4828917269290392677L;
         
         int flg;
         flg = 0;
