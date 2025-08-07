@@ -2,6 +2,7 @@ package core;
 
 import tileengine.TERenderer;
 import tileengine.TETile;
+import tileengine.Tileset;
 import edu.princeton.cs.algs4.StdDraw;
 
 import java.awt.*;
@@ -103,10 +104,45 @@ public class Main {
 
         World world = new World(WIDTH, HEIGHT, seed);
         world.generateWorld();
-
         TETile[][] tiles = world.getTiles();
-        ter.renderFrame(tiles);
+
+        int[] start = world.getAvatar();
+        int ax = start[0];
+        int ay = start[1];
+
+        renderAvatar(tiles, ax, ay);
+
+        while (true) {
+            if (StdDraw.hasNextKeyTyped()) {
+                char c = Character.toLowerCase(StdDraw.nextKeyTyped());
+                int newX = ax;
+                int newY = ay;
+                if (c == 'w') newY += 1;
+                if (c == 's') newY -= 1;
+                if (c == 'a') newX -= 1;
+                if (c == 'd') newX += 1;
+                if (c == 'q') System.exit(0);
+                if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
+                    ax = newX;
+                    ay = newY;
+                }
+                renderAvatar(tiles, ax, ay);
+            }
+        }
+    }
+
+    private static boolean isInBounds(int x, int y) {
+        return x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT;
+    }
+
+    private static void renderAvatar(TETile[][] tiles, int ax, int ay) {
+        TETile[][] copy = TETile.copyOf(tiles);
+        copy[ax][ay] = Tileset.AVATAR;
+        StdDraw.clear(Color.BLACK);
+        new TERenderer().renderFrame(copy);
+    }
+
+    private static boolean Walkplace(TETile[][] tiles, int x, int y) {
+        return tiles[x][y] == Tileset.FLOOR;
     }
 }
-
-

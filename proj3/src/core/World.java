@@ -15,9 +15,8 @@ public class World {
 
     private int zoneCount = 0;
     private int hallCount = 0;
-    private boolean debug = false;
     
-    private class Zone {
+    private static class Zone {
         int x,y;
         int width,height;
 
@@ -84,11 +83,6 @@ public class World {
         List<Zone> zones = genZones();
         connectZones(zones);
         addWalls();
-        
-        if (debug) {
-            System.out.println("Generated: " + zoneCount + " zones, " + hallCount + " halls");
-        }
-        
         fixBorderTiles();
     }
     
@@ -318,21 +312,15 @@ public class World {
     public TETile[][] getTiles() {
         return tiles;
     }
-    
-    public long getSeed() {
-        return seed;
-    }
-    
-    public void enableDebug() {
-        this.debug = true;
-        System.out.println("Debug mode enabled");
-    }
-    
-    public int getZoneCount() {
-        return zoneCount;
-    }
-    
-    public int getHallCount() {
-        return hallCount;
+
+    public int[] getAvatar() {
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                if (tiles[x][y] == Tileset.FLOOR) {
+                    return new int[]{x, y};
+                }
+            }
+        }
+        return new int[]{width / 2, height / 2};
     }
 }
