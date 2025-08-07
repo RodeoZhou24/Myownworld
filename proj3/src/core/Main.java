@@ -6,10 +6,22 @@ import tileengine.Tileset;
 import edu.princeton.cs.algs4.StdDraw;
 
 import java.awt.*;
+import java.io.*;
+import java.util.Scanner;
 
 public class Main {
     private static final int WIDTH = 80;
     private static final int HEIGHT = 40;
+
+    private static class SavedState {
+        long seed;
+        String history;
+        
+        SavedState(long seed, String history) {
+            this.seed = seed;
+            this.history = history;
+        }
+    }
 
     public static void main(String[] args) {
         initDraw();
@@ -25,7 +37,11 @@ public class Main {
                     startGame(seed);
                     break;
                 } else if (c == 'l') {
-                    System.out.println("Load not implemented yet.");
+                    SavedState saved = load();
+                    if (saved != null) {
+                        startLoadedGame(saved);
+                        break;
+                    }
                 } else if (c == 'q') {
                     System.exit(0);
                 }
@@ -112,16 +128,48 @@ public class Main {
 
         renderAvatar(tiles, ax, ay);
 
+        StringBuilder history = new StringBuilder();
+        boolean waitingForQ = false;
+
         while (true) {
             if (StdDraw.hasNextKeyTyped()) {
-                char c = Character.toLowerCase(StdDraw.nextKeyTyped());
+                char c = StdDraw.nextKeyTyped();
+                
+                if (waitingForQ) {
+                    if (c == 'Q' || c == 'q') {
+                        SaveQuit(seed, history.toString());
+                    }
+                    waitingForQ = false;
+                    continue;
+                }
+                
+                if (c == ':') {
+                    waitingForQ = true;
+                    continue;
+                }
+                
+                c = Character.toLowerCase(c);
                 int newX = ax;
                 int newY = ay;
-                if (c == 'w') newY += 1;
-                if (c == 's') newY -= 1;
-                if (c == 'a') newX -= 1;
-                if (c == 'd') newX += 1;
-                if (c == 'q') System.exit(0);
+                if (c == 'w') {
+                    newY += 1;
+                    history.append(c);
+                }
+                if (c == 's') {
+                    newY -= 1;
+                    history.append(c);
+                }
+                if (c == 'a') {
+                    newX -= 1;
+                    history.append(c);
+                }
+                if (c == 'd') {
+                    newX += 1;
+                    history.append(c);
+                }
+                if (c == 'q') {
+                    System.exit(0);
+                }
                 if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
                     ax = newX;
                     ay = newY;
@@ -129,6 +177,134 @@ public class Main {
             }
             renderAvatar(tiles, ax, ay);
             StdDraw.pause(1);
+        }
+    }
+
+    private static void startLoadedGame(SavedState saved) {
+        TERenderer ter = new TERenderer();
+        ter.initialize(WIDTH, HEIGHT);
+
+        World world = new World(WIDTH, HEIGHT, saved.seed);
+        world.generateWorld();
+        TETile[][] tiles = world.getTiles();
+
+        int[] start = world.getAvatar();
+        int ax = start[0];
+        int ay = start[1];
+
+        replay(world, saved.history);
+        tiles = world.getTiles();
+
+        for (int x = 0; x < WIDTH; x++) {
+            for (int y = 0; y < HEIGHT; y++) {
+                if (tiles[x][y] == Tileset.AVATAR) {
+                    ax = x;
+                    ay = y;
+                    tiles[x][y] = Tileset.FLOOR;
+                    break;
+                }
+            }
+        }
+
+        renderAvatar(tiles, ax, ay);
+
+        StringBuilder history = new StringBuilder(saved.history);
+        boolean waitingForQ = false;
+
+        while (true) {
+            if (StdDraw.hasNextKeyTyped()) {
+                char c = StdDraw.nextKeyTyped();
+                
+                if (waitingForQ) {
+                    if (c == 'Q' || c == 'q') {
+                        SaveQuit(saved.seed, history.toString());
+                    }
+                    waitingForQ = false;
+                    continue;
+                }
+                
+                if (c == ':') {
+                    waitingForQ = true;
+                    continue;
+                }
+                
+                c = Character.toLowerCase(c);
+                int newX = ax;
+                int newY = ay;
+                if (c == 'w') {
+                    newY += 1;
+                    history.append(c);
+                }
+                if (c == 's') {
+                    newY -= 1;
+                    history.append(c);
+                }
+                if (c == 'a') {
+                    newX -= 1;
+                    history.append(c);
+                }
+                if (c == 'd') {
+                    newX += 1;
+                    history.append(c);
+                }
+                if (c == 'q') {
+                    System.exit(0);
+                }
+                if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
+                    ax = newX;
+                    ay = newY;
+                }
+            }
+            renderAvatar(tiles, ax, ay);
+            StdDraw.pause(1);
+        }
+    }
+
+    private static void replay(World world, String history) {
+        int[] pos = world.getAvatar();
+        int ax = pos[0];
+        int ay = pos[1];
+        TETile[][] tiles = world.getTiles();
+
+        for (char c : history.toCharArray()) {
+            int newX = ax;
+            int newY = ay;
+            if (c == 'w') newY += 1;
+            if (c == 's') newY -= 1;
+            if (c == 'a') newX -= 1;
+            if (c == 'd') newX += 1;
+            
+            if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
+                ax = newX;
+                ay = newY;
+            }
+        }
+        
+        tiles[ax][ay] = Tileset.AVATAR;
+    }
+
+    private static void SaveQuit(long seed, String history) {
+        try (PrintWriter pw = new PrintWriter(new File("save.txt"))) {
+            pw.println(seed);
+            pw.println(history);
+        } catch (IOException e) {
+            System.out.println("Save failed: " + e.getMessage());
+        }
+        System.exit(0);
+    }
+
+    private static SavedState load() {
+        if (!new File("save.txt").exists()) {
+            return null;
+        }
+        
+        try (Scanner sc = new Scanner(new File("save.txt"))) {
+            long seed = Long.parseLong(sc.nextLine());
+            String history = sc.hasNextLine() ? sc.nextLine() : "";
+            return new SavedState(seed, history);
+        } catch (IOException e) {
+            System.out.println("Load failed: " + e.getMessage());
+            return null;
         }
     }
 
