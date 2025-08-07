@@ -4,6 +4,7 @@ import tileengine.TERenderer;
 import tileengine.TETile;
 import tileengine.Tileset;
 import edu.princeton.cs.algs4.StdDraw;
+import java.util.HashMap;
 
 import java.awt.*;
 import java.io.*;
@@ -12,6 +13,8 @@ import java.util.Scanner;
 public class Main {
     private static final int WIDTH = 80;
     private static final int HEIGHT = 40;
+    private static HashMap<String, TETile[][]> dungeonMap = new HashMap<>();
+    private static boolean inDungeon = false;
 
     private static class SavedState {
         long seed;
@@ -25,7 +28,6 @@ public class Main {
 
     public static void main(String[] args) {
         initDraw();
-
         MainMenu();
 
         while (true) {
@@ -171,10 +173,100 @@ public class Main {
                     ax = newX;
                     ay = newY;
                 }
+                if (tiles[ax][ay] == Tileset.LADDER) {
+                    ladderScreen();
+                    int[] returnPos = enterDungeon(seed, ax, ay);
+                    ax = returnPos[0];
+                    ay = returnPos[1];
+                }
             }
             renderAvatar(tiles, ax, ay);
             StdDraw.pause(1);
         }
+    }
+
+    private static int[] enterDungeon(long seed, int ladderX, int ladderY) {
+        inDungeon = true;
+        TERenderer ter = new TERenderer();
+        ter.initialize(WIDTH, HEIGHT);
+
+        String key = ladderX + "," + ladderY;
+        TETile[][] dungeon;
+        if (dungeonMap.containsKey(key)) {
+            dungeon = dungeonMap.get(key);
+        } else {
+            dungeon = WorldGenerator.genDungeon(seed, ladderX, ladderY, WIDTH, HEIGHT);
+            dungeonMap.put(key, dungeon);
+        }
+
+        int ladderXInDungeon = -1;
+        int ladderYInDungeon = -1;
+        for (int x = 0; x < WIDTH; x++) {
+            for (int y = 0; y < HEIGHT; y++) {
+                if (dungeon[x][y] == Tileset.LADDER) {
+                    ladderXInDungeon = x;
+                    ladderYInDungeon = y;
+                    break;
+                }
+            }
+            if (ladderXInDungeon != -1) break;
+        }
+
+        int ax = ladderXInDungeon;
+        int ay = ladderYInDungeon;
+        int[][] dirs = {{0,1},{0,-1},{1,0},{-1,0}};
+        for (int[] dir : dirs) {
+            int nx = ladderXInDungeon + dir[0];
+            int ny = ladderYInDungeon + dir[1];
+            if (isInBounds(nx, ny) && Walkplace(dungeon, nx, ny)) {
+                ax = nx;
+                ay = ny;
+                break;
+            }
+        }
+
+        while (true) {
+            renderAvatar(dungeon, ax, ay);
+            StdDraw.pause(1);
+
+            if (StdDraw.hasNextKeyTyped()) {
+                char c = StdDraw.nextKeyTyped();
+                c = Character.toLowerCase(c);
+
+                int newX = ax, newY = ay;
+                if (c == 'w') newY += 1;
+                if (c == 's') newY -= 1;
+                if (c == 'a') newX -= 1;
+                if (c == 'd') newX += 1;
+
+                if (isInBounds(newX, newY) && Walkplace(dungeon, newX, newY)) {
+                    ax = newX;
+                    ay = newY;
+                }
+
+                if (dungeon[ax][ay] == Tileset.LADDER) {
+                    inDungeon = false;
+                    return new int[]{ladderX, ladderY};
+                }
+            }
+        }
+    }
+
+    private static void ladderScreen() {
+        StdDraw.clear(new Color(255, 150, 147));
+        StdDraw.setPenColor(Color.WHITE);
+        StdDraw.setFont(new Font("Comic Sans MS", Font.BOLD, 32));
+        StdDraw.text(WIDTH / 2.0, HEIGHT * 0.65, "You found a mysterious ladder!");
+
+        StdDraw.setFont(new Font("Comic Sans MS", Font.PLAIN, 20));
+        StdDraw.text(WIDTH / 2.0, HEIGHT * 0.55, "Press any key to descend...");
+
+        StdDraw.show();
+
+        while (!StdDraw.hasNextKeyTyped()) {
+            StdDraw.pause(10);
+        }
+        StdDraw.nextKeyTyped();
     }
 
     private static void startLoadedGame(SavedState saved) {
@@ -197,7 +289,7 @@ public class Main {
                 if (tiles[x][y] == Tileset.AVATAR) {
                     ax = x;
                     ay = y;
-                    tiles[x][y] = Tileset.FLOOR;
+                    tiles[x][y] = Tileset.FIELD;
                     break;
                 }
             }
@@ -320,14 +412,14 @@ public class Main {
     }
 
     private static boolean Walkplace(TETile[][] tiles, int x, int y) {
-        return tiles[x][y] == Tileset.FLOOR;
+        return tiles[x][y] == Tileset.FIELD || tiles[x][y] == Tileset.LADDER || tiles[x][y] == Tileset.FLOOR;
     }
 
     private static void drawHUD(TETile[][] tiles) {
         int mx = (int) StdDraw.mouseX();
         int my = (int) StdDraw.mouseY();
 
-        StdDraw.setPenColor( new Color(135, 206, 235));
+        StdDraw.setPenColor(Color.BLACK);
         StdDraw.filledRectangle(WIDTH / 2.0, HEIGHT - 0.5, WIDTH / 2.0, 0.5);
 
         StdDraw.setPenColor(Color.WHITE);

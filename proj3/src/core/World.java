@@ -18,7 +18,9 @@ public class World {
 
     private int zoneCount = 0;
     private int hallCount = 0;
-    
+
+    private List<int[]> ladders = new ArrayList<>();
+
     private static class Zone {
         int x,y;
         int width,height;
@@ -77,7 +79,7 @@ public class World {
     private void initEmptyWorld() {
         for (int x = 0; x < width;x++) {
             for (int y = 0; y < height; y++) {
-                tiles[x][y] = Tileset.NOTHING;
+                tiles[x][y] = Tileset.SKY;
             }
         }
     }
@@ -85,26 +87,27 @@ public class World {
     public void generateWorld() {
         List<Zone> zones = genZones();
         connectZones(zones);
-        addWalls();
+        addBUSH();
         fixBorderTiles();
+        addLadders(4);
     }
     
     private void fixBorderTiles() {
         for (int x = 0; x < width; x++) {
-            if (tiles[x][0] == Tileset.FLOOR) {
-                tiles[x][0] = Tileset.WALL;
+            if (tiles[x][0] == Tileset.FIELD) {
+                tiles[x][0] = Tileset.BUSH;
             }
-            if (tiles[x][height-1] == Tileset.FLOOR) {
-                tiles[x][height-1] = Tileset.WALL;
+            if (tiles[x][height-1] == Tileset.FIELD) {
+                tiles[x][height-1] = Tileset.BUSH;
             }
         }
         
         for (int y = 0; y < height; y++) {
-            if (tiles[0][y] == Tileset.FLOOR) {
-                tiles[0][y] = Tileset.WALL;
+            if (tiles[0][y] == Tileset.FIELD) {
+                tiles[0][y] = Tileset.BUSH;
             }
-            if (tiles[width-1][y] == Tileset.FLOOR) {
-                tiles[width-1][y] = Tileset.WALL;
+            if (tiles[width-1][y] == Tileset.FIELD) {
+                tiles[width-1][y] = Tileset.BUSH;
             }
         }
     }
@@ -145,27 +148,27 @@ public class World {
     private void drawZone(Zone z) {
         for (int x = 0; x < z.width; x++) {
             for (int y = 0; y < z.height; y++) {
-                tiles[z.x + x][z.y + y] = Tileset.FLOOR;
+                tiles[z.x + x][z.y + y] = Tileset.FIELD;
             }
         }
 
         for (int x = z.x - 1; x <= z.x + z.width; x++) {
             for (int y = z.y - 1; y <= z.y + z.height; y++) {
-                if (inBounds(x, y) && tiles[x][y] == Tileset.NOTHING) {
-                    boolean adjacentToFloor = false;
+                if (inBounds(x, y) && tiles[x][y] == Tileset.SKY) {
+                    boolean adjacentToFIELD = false;
                     for (int dx=-1; dx<= 1; dx++) {
                         for (int dy = -1; dy <= 1; dy++) {
                             int nx = x + dx;
                             int ny =y + dy;
-                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FLOOR) {
-                                adjacentToFloor = true;
+                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FIELD) {
+                                adjacentToFIELD = true;
                                 break;
                             }
                         }
-                        if (adjacentToFloor) break;
+                        if (adjacentToFIELD) break;
                     }
-                    if (adjacentToFloor) {
-                        tiles[x][y] = Tileset.WALL;
+                    if (adjacentToFIELD) {
+                        tiles[x][y] = Tileset.BUSH;
                     }
                 }
             }
@@ -238,12 +241,12 @@ public class World {
         int right = Math.max(x1,x2);
         for (int x = left; x <= right; x++) {
             if (inBounds(x, y)) {
-                tiles[x][y] = Tileset.FLOOR;
-                if (inBounds(x, y - 1) && tiles[x][y - 1] == Tileset.NOTHING) {
-                    tiles[x][y - 1] = Tileset.WALL;
+                tiles[x][y] = Tileset.FIELD;
+                if (inBounds(x, y - 1) && tiles[x][y - 1] == Tileset.SKY) {
+                    tiles[x][y - 1] = Tileset.BUSH;
                 }
-                if (inBounds(x, y + 1) && tiles[x][y + 1] == Tileset.NOTHING) {
-                    tiles[x][y + 1] = Tileset.WALL;
+                if (inBounds(x, y + 1) && tiles[x][y + 1] == Tileset.SKY) {
+                    tiles[x][y + 1] = Tileset.BUSH;
                 }
             }
         }
@@ -257,13 +260,13 @@ public class World {
 
         for (int y=bot;y <= top; y++) {
             if (inBounds(x, y)) {
-                tiles[x][y] = Tileset.FLOOR;
+                tiles[x][y] = Tileset.FIELD;
 
-                if (inBounds(x-1, y) && tiles[x-1][y] == Tileset.NOTHING) {
-                    tiles[x - 1][y] = Tileset.WALL;
+                if (inBounds(x-1, y) && tiles[x-1][y] == Tileset.SKY) {
+                    tiles[x - 1][y] = Tileset.BUSH;
                 }
-                if (inBounds(x+1, y) && tiles[x+1][y] == Tileset.NOTHING) {
-                        tiles[x+1][y] = Tileset.WALL;
+                if (inBounds(x+1, y) && tiles[x+1][y] == Tileset.SKY) {
+                        tiles[x+1][y] = Tileset.BUSH;
                 }
             }
         }
@@ -276,32 +279,32 @@ public class World {
             for (int dy = -1; dy <= 1; dy++) {
                 int nx = x + dx;
                 int ny = y + dy;
-                if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.NOTHING) {
-                    tiles[nx][ny] = Tileset.WALL;
+                if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.SKY) {
+                    tiles[nx][ny] = Tileset.BUSH;
                 }
             }
         }
     }
     
-    private void addWalls() {
+    private void addBUSH() {
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
-                if (tiles[x][y] == Tileset.NOTHING) {
-                    boolean adjacentToFloor = false;
+                if (tiles[x][y] == Tileset.SKY) {
+                    boolean adjacentToFIELD = false;
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dy = -1; dy <= 1; dy++) {
                             if (dx == 0 && dy == 0) continue;
                             int nx = x + dx;
                             int ny = y + dy;
-                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FLOOR) {
-                                adjacentToFloor = true;
+                            if (inBounds(nx, ny) && tiles[nx][ny] == Tileset.FIELD) {
+                                adjacentToFIELD = true;
                                 break;
                             }
                         }
-                        if (adjacentToFloor) break;
+                        if (adjacentToFIELD) break;
                     }
-                    if (adjacentToFloor) {
-                        tiles[x][y] = Tileset.WALL;
+                    if (adjacentToFIELD) {
+                        tiles[x][y] = Tileset.BUSH;
                     }
                 }
             }
@@ -319,11 +322,32 @@ public class World {
     public int[] getAvatar() {
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
-                if (tiles[x][y] == Tileset.FLOOR) {
+                if (tiles[x][y] == Tileset.FIELD) {
                     return new int[]{x, y};
                 }
             }
         }
         return new int[]{width / 2, height / 2};
+    }
+
+    private void addLadders(int count) {
+        List<int[]> FIELDPositions = new ArrayList<>();
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                if (tiles[x][y] == Tileset.FIELD) {
+                    FIELDPositions.add(new int[]{x, y});
+                }
+            }
+        }
+        Collections.shuffle(FIELDPositions, rand);
+        for (int i = 0; i < Math.min(count, FIELDPositions.size()); i++) {
+            int[] pos = FIELDPositions.get(i);
+            tiles[pos[0]][pos[1]] = Tileset.LADDER;
+            ladders.add(pos);
+        }
+    }
+
+    public List<int[]> getLadders() {
+        return ladders;
     }
 }
