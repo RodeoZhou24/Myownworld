@@ -167,9 +167,6 @@ public class Main {
                     newX += 1;
                     history.append(c);
                 }
-                if (c == 'q') {
-                    System.exit(0);
-                }
                 if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
                     ax = newX;
                     ay = newY;
@@ -246,9 +243,6 @@ public class Main {
                 if (c == 'd') {
                     newX += 1;
                     history.append(c);
-                }
-                if (c == 'q') {
-                    System.exit(0);
                 }
                 if (isInBounds(newX, newY) && Walkplace(tiles, newX, newY)) {
                     ax = newX;
