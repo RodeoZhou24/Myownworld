@@ -13,14 +13,14 @@ public class Main {
     public static void main(String[] args) {
         initDraw();
 
-        drawMainMenu();
+        MainMenu();
 
         while (true) {
             if (StdDraw.hasNextKeyTyped()) {
                 char c = StdDraw.nextKeyTyped();
                 c = Character.toLowerCase(c);
                 if (c == 'n') {
-                    long seed = getSeedFromUser();
+                    long seed = getSeed();
                     startGame(seed);
                     break;
                 } else if (c == 'l') {
@@ -39,7 +39,7 @@ public class Main {
         StdDraw.enableDoubleBuffering();
     }
 
-    private static void drawMainMenu() {
+    private static void MainMenu() {
         StdDraw.clear(new Color(255, 150, 147));
 
         StdDraw.setPenColor(Color.WHITE);
@@ -59,9 +59,9 @@ public class Main {
         StdDraw.show();
     }
 
-    private static long getSeedFromUser() {
+    private static long getSeed() {
         String seedStr = "";
-        drawSeedScreen(seedStr);
+        SeedScreen(seedStr);
 
         while (true) {
             if (StdDraw.hasNextKeyTyped()) {
@@ -71,7 +71,7 @@ public class Main {
                 }
                 if (Character.isDigit(c)) {
                     seedStr += c;
-                    drawSeedScreen(seedStr);
+                    SeedScreen(seedStr);
                 }
             }
         }
@@ -79,7 +79,7 @@ public class Main {
         return Long.parseLong(seedStr);
     }
 
-    private static void drawSeedScreen(String current) {
+    private static void SeedScreen(String current) {
         StdDraw.clear(new Color(255, 150, 147));
 
         StdDraw.setFont(new Font("Comic Sans MS", Font.BOLD, 30));
