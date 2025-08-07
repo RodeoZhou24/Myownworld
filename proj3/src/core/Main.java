@@ -126,8 +126,9 @@ public class Main {
                     ax = newX;
                     ay = newY;
                 }
-                renderAvatar(tiles, ax, ay);
             }
+            renderAvatar(tiles, ax, ay);
+            StdDraw.pause(1);
         }
     }
 
@@ -139,10 +140,34 @@ public class Main {
         TETile[][] copy = TETile.copyOf(tiles);
         copy[ax][ay] = Tileset.AVATAR;
         StdDraw.clear(Color.BLACK);
-        new TERenderer().renderFrame(copy);
+        for (int x = 0; x < WIDTH; x++) {
+            for (int y = 0; y < HEIGHT; y++) {
+                copy[x][y].draw(x, y);
+            }
+        }
+        drawHUD(copy);
+        StdDraw.show();
     }
 
     private static boolean Walkplace(TETile[][] tiles, int x, int y) {
         return tiles[x][y] == Tileset.FLOOR;
+    }
+
+    private static void drawHUD(TETile[][] tiles) {
+        int mx = (int) StdDraw.mouseX();
+        int my = (int) StdDraw.mouseY();
+
+        StdDraw.setPenColor( new Color(135, 206, 235));
+        StdDraw.filledRectangle(WIDTH / 2.0, HEIGHT - 0.5, WIDTH / 2.0, 0.5);
+
+        StdDraw.setPenColor(Color.WHITE);
+        StdDraw.setFont(new Font("Monaco", Font.PLAIN, 16));
+
+        if (mx >= 0 && mx < WIDTH && my >= 0 && my < HEIGHT) {
+            String desc = tiles[mx][my].description();
+            StdDraw.textLeft(1, HEIGHT - 0.5, desc);
+        } else {
+            StdDraw.textLeft(1, HEIGHT - 0.5, "nothing");
+        }
     }
 }
