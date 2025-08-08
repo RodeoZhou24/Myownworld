@@ -9,12 +9,18 @@ import java.util.HashMap;
 import java.awt.*;
 import java.io.*;
 import java.util.Scanner;
+import javax.sound.sampled.*;
 
 public class Main {
     private static final int WIDTH = 80;
     private static final int HEIGHT = 40;
     private static HashMap<String, TETile[][]> dungeonMap = new HashMap<>();
     private static boolean inDungeon = false;
+    
+    private static Clip bgClip;
+    private static Clip dungeonClip;
+    private static boolean musicOn = true;
+    private static float vol = 0.5f;
 
     private static class SavedState {
         long seed;
@@ -28,6 +34,8 @@ public class Main {
 
     public static void main(String[] args) {
         initDraw();
+        initMusic();
+        playmusic();
         MainMenu();
 
         while (true) {
@@ -46,6 +54,9 @@ public class Main {
                     }
                 } else if (c == 'q') {
                     System.exit(0);
+                } else if (c == 'm') {
+                    musicOnOff();
+                    MainMenu();
                 }
             }
         }
@@ -74,6 +85,11 @@ public class Main {
 
         StdDraw.setPenColor(Color.WHITE);
         StdDraw.text(WIDTH / 2.0, HEIGHT * 0.35, "(Q) Quit");
+
+        StdDraw.setFont(new Font("Comic Sans MS", Font.PLAIN, 16));
+        StdDraw.setPenColor(new Color(200, 200, 200));
+        String musicStatus = musicOn ? "Music: ON (Press M to toggle)" : "Music: OFF (Press M to toggle)";
+        StdDraw.text(WIDTH / 2.0, HEIGHT * 0.2, musicStatus);
 
         StdDraw.show();
     }
@@ -150,6 +166,11 @@ public class Main {
                     continue;
                 }
                 
+                if (c == 'M' || c == 'm') {
+                    musicOnOff();
+                    continue;
+                }
+                
                 c = Character.toLowerCase(c);
                 int newX = ax;
                 int newY = ay;
@@ -178,6 +199,7 @@ public class Main {
                     int[] returnPos = enterDungeon(seed, ax, ay);
                     ax = returnPos[0];
                     ay = returnPos[1];
+                    backtolife();
                 }
             }
             renderAvatar(tiles, ax, ay);
@@ -187,6 +209,7 @@ public class Main {
 
     private static int[] enterDungeon(long seed, int ladderX, int ladderY) {
         inDungeon = true;
+        getindreamland();
         TERenderer ter = new TERenderer();
         ter.initialize(WIDTH, HEIGHT);
 
@@ -231,6 +254,12 @@ public class Main {
 
             if (StdDraw.hasNextKeyTyped()) {
                 char c = StdDraw.nextKeyTyped();
+                
+                if (c == 'M' || c == 'm') {
+                    musicOnOff();
+                    continue;
+                }
+                
                 c = Character.toLowerCase(c);
 
                 int newX = ax, newY = ay;
@@ -317,6 +346,11 @@ public class Main {
                     continue;
                 }
                 
+                if (c == 'M' || c == 'm') {
+                    musicOnOff();
+                    continue;
+                }
+                
                 c = Character.toLowerCase(c);
                 int newX = ax;
                 int newY = ay;
@@ -376,6 +410,7 @@ public class Main {
         } catch (IOException e) {
             System.out.println("Save failed: " + e.getMessage());
         }
+        stopAllMusic();
         System.exit(0);
     }
 
@@ -430,6 +465,128 @@ public class Main {
             StdDraw.textLeft(1, HEIGHT - 0.5, desc);
         } else {
             StdDraw.textLeft(1, HEIGHT - 0.5, "nothing");
+        }
+
+        String musicStatus = musicOn ? "♪ ON" : "♪ OFF";
+        String locationText = inDungeon ? "DUNGEON" : "GARDEN";
+        StdDraw.textRight(WIDTH - 1, HEIGHT - 0.5, musicStatus + " | " + locationText + " | Press M to toggle music");
+    }
+
+    private static void initMusic() {
+        try {
+            new File("assets/music").mkdirs();
+            loadGarden();
+            loadDungeon();
+        } catch (Exception e) {
+            System.out.println("Music disabled - could not load audio files: " + e.getMessage());
+            musicOn = false;
+        }
+    }
+
+    private static void loadGarden() {
+        try {
+            File gFile = new File("assets/music/GardenMusic1.wav");
+            if (gFile.exists()) {
+                bgClip = AudioSystem.getClip();
+                bgClip.open(AudioSystem.getAudioInputStream(gFile));
+            }
+        } catch (Exception e) {
+            System.out.println("Garden music load failed");
+        }
+    }
+
+    private static void loadDungeon() {
+        try {
+            File dFile = new File("assets/music/DLmusic.wav");
+            if (dFile.exists()) {
+                dungeonClip = AudioSystem.getClip();
+                dungeonClip.open(AudioSystem.getAudioInputStream(dFile));
+            }
+        } catch (Exception e) {
+            System.out.println("Dungeon music load failed");
+        }
+    }
+
+    private static void playmusic() {
+        if (canPlayGarden()) {
+            haltAudio();
+            startAudio(bgClip);
+        }
+    }
+
+    private static void playDungeonMusic() {
+        if (canPlayDungeon()) {
+            haltAudio();
+            startAudio(dungeonClip);
+        }
+    }
+
+    private static boolean canPlayGarden() {
+        return musicOn && bgClip != null && !inDungeon;
+    }
+
+    private static boolean canPlayDungeon() {
+        return musicOn && dungeonClip != null && inDungeon;
+    }
+
+    private static void haltAudio() {
+        stopAllMusic();
+    }
+
+    private static void startAudio(Clip clip) {
+        setVolume(clip, vol);
+        clip.setFramePosition(0);
+        clip.loop(Clip.LOOP_CONTINUOUSLY);
+    }
+
+    private static void stopAllMusic() {
+        stopClip(bgClip);
+        stopClip(dungeonClip);
+    }
+
+    private static void stopClip(Clip clip) {
+        if (clip != null && clip.isRunning()) {
+            clip.stop();
+        }
+    }
+
+    private static void setVolume(Clip clip, float volume) {
+        if (clip != null) {
+            try {
+                FloatControl volumeControl = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+                float dB = (float) (Math.log(volume) / Math.log(10.0) * 20.0);
+                volumeControl.setValue(dB);
+            } catch (Exception e) {
+            }
+        }
+    }
+
+        private static void musicOnOff() {
+        musicOn = !musicOn;
+        if (musicOn) {
+            activateMusic();
+        } else {
+            stopAllMusic();
+        }
+    }
+
+    private static void activateMusic() {
+        if (inDungeon) {
+            playDungeonMusic();
+        } else {
+            playmusic();
+        }
+    }
+
+    private static void backtolife() {
+        if (musicOn) {
+            playmusic();
+        }
+    }
+
+    private static void getindreamland() {
+        if (musicOn) {
+            playDungeonMusic();
         }
     }
 }
